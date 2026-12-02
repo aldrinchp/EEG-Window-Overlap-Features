@@ -1,0 +1,248 @@
+% Resultados, discusión y conclusiones (se incluye desde diapositivas.tex).
+% =============================================================================================
+\section{Resultados}
+
+\begin{frame}{Estabilidad entre mitades: alta en todo, en su techo}
+  \centering
+  \includegraphics[width=\textwidth]{fig_estabilidad_icc.png}
+  \fuente{ICC(A,1) entre la primera y la segunda mitad del registro (mediana de los 19 canales). Con 8 s, sub-030 y MDD\_S1 tienen menos de 5 ventanas limpias en una mitad y quedan fuera solo del ICC.}
+\end{frame}
+
+\begin{frame}{Estabilidad entre mitades por familia}
+  \begin{columns}[c]
+    \begin{column}{0.6\textwidth}
+      \centering\footnotesize
+      \setlength{\tabcolsep}{3pt}
+      \begin{tabular}{@{}lccc@{}}
+        \toprule
+        ICC mediano & TEPT & Alzheimer & Depresión \\
+        \midrule
+        \tabla{estabilidad_familias.tex}
+        \bottomrule
+      \end{tabular}
+
+      \vspace{1mm}{\scriptsize Rango (mín.--máx.) en las 16 configuraciones.}
+    \end{column}
+    \begin{column}{0.37\textwidth}
+      \begin{itemize}\small
+        \item El solapamiento \alert{no cambia} el ICC.
+        \item La ventana, poco: el mayor efecto es la entropía muestral en TEPT (0,93 con 1 s, 0,82 con 8 s).
+        \item El promedio de decenas o cientos de ventanas borra el ruido de cada una: \alert{hacen falta métricas por ventana}.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Variabilidad entre ventanas: depende de la longitud}
+  \centering
+  \includegraphics[width=0.92\textwidth]{fig_cv_ventanas.png}
+  \fuente{CV entre ventanas (escala logarítmica). De 1 a 8 s, el CV de la potencia absoluta baja de 0,75--0,92 a 0,32--0,46. Con la ventana fija, los cuatro solapamientos dan el mismo CV.}
+\end{frame}
+
+\begin{frame}{El solapamiento crea redundancia}
+  \centering
+  \includegraphics[width=0.92\textwidth]{fig_autocorr_ventanas.png}
+  \fuente{Autocorrelación de lag 1 entre ventanas consecutivas: 0,09--0,17 sin solapamiento, 0,22--0,33 con 50 \% y 0,61--0,67 con 75 \%.}
+\end{frame}
+
+\begin{frame}{Más ventanas, no más información}
+  \centering
+  \includegraphics[width=\textwidth]{fig_ventanas_efectivas.png}
+  \fuente{Ventanas nominales (discontinuas) y efectivas $n(1-\rho_1)/(1+\rho_1)$ (continuas). De 0 a 50 \% las nominales se duplican y las efectivas suben solo 40--60 \%. A 75 \% la aproximación AR(1) es conservadora: léase \enquote{ninguna ganancia adicional}.}
+\end{frame}
+
+\begin{frame}{Estacionariedad: KPSS se satura}
+  \begin{columns}[c]
+    \begin{column}{0.5\textwidth}
+      \centering\scriptsize
+      \setlength{\tabcolsep}{3pt}
+      \begin{tabular}{@{}ll*{4}{r}@{}}
+        \toprule
+         & & \multicolumn{4}{c}{\% estacionarias (KPSS)} \\
+         & & 1 s & 2 s & 4 s & 8 s \\
+        \midrule
+        \tabla{kpss.tex}
+        \bottomrule
+      \end{tabular}
+
+      \vspace{1mm}{\scriptsize Sin solapamiento; el solapamiento no cambia nada.}
+    \end{column}
+    \begin{column}{0.47\textwidth}
+      \begin{itemize}\small
+        \item Validación: KPSS vectorizado = statsmodels (error relativo $< 10^{-14}$, 100 \% de acuerdo en 480 ventanas).
+        \item Tras el pasa-altos de 1 Hz \alert{no quedan tendencias} que KPSS pueda detectar.
+        \item Con 1 s, las ondas delta parecen cambios de nivel: algo menos de ventanas pasan.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Alternativa: cociente de varianzas entre mitades}
+  \centering
+  \includegraphics[width=0.92\textwidth]{fig_var_ratio.png}
+  \fuente{Ventanas cuyas mitades difieren en varianza más de 2 veces. Baja con la longitud porque la varianza de media ventana corta se estima con menos muestras: es \alert{ruido de estimación}, no fisiología. Hace falta una referencia nula (surrogados).}
+\end{frame}
+
+\begin{frame}{Costo: el solapamiento multiplica el tiempo}
+  \centering
+  \includegraphics[width=\textwidth]{fig_ventanas_tiempo.png}
+  \fuente{228 características: unos 100 ms por sujeto sin solapamiento, $\times 2$ con 50 \% y $\times 4$ con 75 \%. Entropía muestral (12 hilos): de 0,14 s (1 s, 0 \%) a 3,9 s (8 s, 75 \%); crece con el cuadrado de la ventana. Nunca quedó indefinida ($A = 0$): 0 \% de ventanas.}
+\end{frame}
+
+\begin{frame}{Con 8 s, la pérdida de datos no es igual entre grupos}
+  \centering
+  \includegraphics[width=0.9\textwidth]{fig_perdida_grupos.png}
+  \vspace{-1mm}
+  \begin{columns}[T]
+    \begin{column}{0.48\textwidth}
+      \footnotesize Alzheimer: 22,0 \% en pacientes frente a 13,4 \% en controles. Depresión: 8,5 \% frente a 2,5 \%. TEPT: al revés (2,2 \% frente a 10,0 \%).
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \footnotesize \alert{Regla}: sub-030 (7 ventanas de 8 s) y MDD\_S1 (10) quedan fuera solo del ICC; siguen en el clasificador y en las demás métricas.
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Clasificación: la configuración casi no importa}
+  \centering
+  \includegraphics[width=0.78\textwidth]{fig_auc_sujeto.png}
+  \fuente{AUC por sujeto con validación por sujeto. Con todas las características: TEPT 0,83--0,86, Alzheimer 0,82--0,83 y depresión 0,92--0,93 en las 16 configuraciones.}
+\end{frame}
+
+\begin{frame}{El confusor de amplitud, confirmado en TEPT}
+  \centering\footnotesize
+  \setlength{\tabcolsep}{4pt}
+  \begin{tabular}{@{}llccccc@{}}
+    \toprule
+     & & AUC & AUC & AUC & Exact. bal. & Mejor \\
+    Conjunto & Características & ventana & sujeto & mediana & sujeto & config. \\
+    \midrule
+    \tabla{clasificador.tex}
+    \bottomrule
+  \end{tabular}
+
+  \vspace{4mm}
+  \begin{columns}[T]
+    \begin{column}{0.46\textwidth}
+      \begin{block}{Alzheimer y depresión}
+        \small Sin potencia absoluta, el AUC \alert{no cambia}: la potencia relativa y las entropías llevan la misma información.
+      \end{block}
+    \end{column}
+    \begin{column}{0.46\textwidth}
+      \begin{alertblock}{TEPT}
+        \small El AUC cae de 0,83--0,86 a \alert{0,50--0,67} ($p$ = 0,20--0,53): el modelo separa registros por su amplitud, no la enfermedad.
+      \end{alertblock}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{SHAP: qué usa cada modelo}
+  \centering
+  \includegraphics[width=0.92\textwidth]{fig_shap_tipos.png}
+  \fuente{\% del total de $|\text{SHAP}|$ por tipo. Alzheimer: theta relativa, O2 y temporales. Depresión: beta y entropías; C3, T5, F7. TEPT: potencia absoluta ($\approx$60 \%) y gamma relativa en T6. Sin potencia absoluta, las entropías pasan a ser la familia más relevante (34--40 \%).}
+\end{frame}
+
+\begin{frame}{SHAP: la explicación es estable entre configuraciones}
+  \centering
+  \includegraphics[width=0.78\textwidth]{fig_shap_spearman.png}
+
+  \begin{columns}[T]
+    \begin{column}{0.5\textwidth}
+      \centering\scriptsize
+      \setlength{\tabcolsep}{3pt}
+      \begin{tabular}{@{}lccccc@{}}
+        \toprule
+         & \multicolumn{2}{c}{$\rho$ mediana} & $\rho$ mín. & \multicolumn{2}{c}{Top 10 comunes} \\
+         & igual $L$ & otra $L$ & otra $L$ & igual $L$ & otra $L$ \\
+        \midrule
+        \tabla{shap_spearman.tex}
+        \bottomrule
+      \end{tabular}
+    \end{column}
+    \begin{column}{0.46\textwidth}
+      \begin{itemize}\scriptsize
+        \item Mismo $L$, otro solapamiento: \alert{la misma explicación}.
+        \item Otra longitud: 6 a 9 de las 10 más importantes se mantienen.
+        \item Mayor cambio: gamma relativa en TEPT (17--19 \% con 1--2 s; 8--9 \% con 4--8 s).
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% =============================================================================================
+\section{Discusión}
+
+\begin{frame}{Discusión}
+  \begin{columns}[T]
+    \begin{column}{0.48\textwidth}
+      \begin{block}{El solapamiento compra ventanas, no información}
+        \small Ni ICC, ni CV, ni KPSS, ni AUC, ni SHAP cambian. Sí cambian la redundancia ($\rho_1$ de 0,1 a 0,65) y el costo ($\times 4$). Es lo esperado del método de Welch.
+      \end{block}
+      \begin{block}{La longitud es el parámetro que importa}
+        \small Menos variabilidad por ventana, pero más pérdida de datos y \alert{desigual entre grupos}; cambia lo que miden algunas características.
+      \end{block}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \begin{block}{KPSS no sirve tras filtrar a 1 Hz}
+        \small La pregunta ya la contestó el preprocesamiento. Un análisis útil necesita surrogados como referencia nula.
+      \end{block}
+      \begin{alertblock}{Explicación estable $\neq$ explicación válida}
+        \small En TEPT, SHAP es estable pero el modelo depende de la amplitud: con 12 sujetos registrados en un resonador, separa registros, no enfermedades.
+      \end{alertblock}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Recomendaciones prácticas}
+  \begin{enumerate}
+    \item \textbf{Reportar siempre}: longitud de ventana, solapamiento, regla de artefactos y \alert{ventanas perdidas por grupo}.
+    \item \textbf{Por defecto}: ventanas de 2 a 4 s con 0 a 50 \% de solapamiento para características espectrales en reposo (pérdida $\le$ 3,5 \% en TEPT y depresión, $\le$ 11,7 \% en Alzheimer; AUC a menos de 0,03 de la mejor).
+    \item \textbf{Validar por sujeto} y dar a cada sujeto el mismo peso: el solapamiento infla las muestras.
+    \item \textbf{Probar sin potencia absoluta}: si el modelo se cae, la amplitud (equipo, registro) lo está explicando.
+    \item \textbf{Para OnTEPT}: guardar los parámetros de ventana junto a cada característica EEG.
+  \end{enumerate}
+\end{frame}
+
+\begin{frame}{Limitaciones}
+  \begin{itemize}\small
+    \item TEPT: 12 sujetos, en un resonador y preprocesados por sus autores; AUC con mucha incertidumbre. \alert{No es evidencia sobre el TEPT.}
+    \item Comparaciones entre conjuntos confundidas por equipo y población: solo valen las comparaciones entre configuraciones dentro de cada conjunto.
+    \item 240 s por sujeto y una sola sesión; el umbral de artefactos no detecta artefactos musculares pequeños; gamma limitada a 30--40 Hz.
+    \item Regularización fija ($C = 0{,}1$), sin búsqueda anidada; una sola familia de modelos.
+    \item Ventanas efectivas con aproximación AR(1); KPSS y cociente de varianzas sin referencia nula.
+  \end{itemize}
+\end{frame}
+
+% =============================================================================================
+\section{Conclusiones}
+
+\begin{frame}{Conclusiones}
+  \begin{itemize}\small
+    \item El \alert{solapamiento} cambia el costo (hasta $\times 4$) y la redundancia entre ventanas, pero no la estabilidad, la estacionariedad, la clasificación ni la relevancia SHAP de las características promediadas por sujeto.
+    \item La \alert{longitud de ventana} reduce la variabilidad por ventana, pero con 8 s se pierden hasta 22 \% de las ventanas, y hasta 3,4 veces más en pacientes que en controles.
+    \item \alert{SHAP} es estable entre configuraciones, pero en TEPT revela un modelo que depende de la amplitud.
+    \item Alzheimer y depresión se clasifican igual de bien con o sin potencia absoluta (AUC 0,82 y 0,93).
+  \end{itemize}
+  \vspace{3mm}
+  \begin{block}{Mensaje}
+    Elegir la ventana una vez, reportarla con la pérdida por grupo, y no pagar el costo del solapamiento alto.
+  \end{block}
+\end{frame}
+
+\begin{frame}[standout]
+  ¡Gracias!\\[4mm]
+  {\normalsize ¿Preguntas?}
+\end{frame}
+
+\begin{frame}{Referencias principales}
+  \footnotesize
+  \begin{itemize}
+    \item Salazar-Castro, Peluffo-Ordóñez y López. Advances in EEG for PTSD identification: a scoping review. \emph{IEEE OJEMB} 6:332--344, 2025.
+    \item Salazar-Castro et al. OnTEPT: a multimodal OWL ontology for PTSD. \emph{J. Biomed. Semantics} 17:21, 2026.
+    \item Rahmani et al. \emph{PLOS ONE} 13:e0199144, 2018. Miltiadous et al. \emph{Data} 8:95, 2023. Mumtaz et al. \emph{PLOS ONE} 12:e0171409, 2017.
+    \item Kwiatkowski et al. \emph{J. Econometrics} 54:159--178, 1992. Richman y Moorman. \emph{Am. J. Physiol.} 278:H2039, 2000.
+    \item McGraw y Wong. \emph{Psychol. Methods} 1:30--46, 1996. Welch. \emph{IEEE Trans. Audio Electroacoust.} 15:70--73, 1967.
+    \item Lundberg y Lee. A unified approach to interpreting model predictions. \emph{NeurIPS}, 2017.
+    \item Saeb et al. The need to approximate the use-case in clinical machine learning. \emph{GigaScience} 6, 2017.
+  \end{itemize}
+\end{frame}

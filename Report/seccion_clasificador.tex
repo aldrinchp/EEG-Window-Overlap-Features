@@ -1,0 +1,94 @@
+\subsection{Classification}
+Table~\ref{tab:clf} and Fig.~\ref{fig:auc} summarize the 96 models (3 datasets $\times$ 16 configurations $\times$ 2 feature sets). With all features, the subject-level AUC was 0.83--0.86 in PTSD, 0.82--0.83 in Alzheimer's disease and 0.92--0.93 in depression. The configuration hardly mattered: across the 16 configurations, the subject-level AUC changed by at most 0.01 in Alzheimer's disease and depression and by 0.03 in PTSD, where it was 0.86 with 1--2~s windows and 0.83 with 4--8~s windows. Overlap never changed it by more than 0.02, which is expected once each subject weighs the same in training. Window-level AUCs were lower than subject-level AUCs (0.78--0.91), because averaging the windows of a subject removes part of the per-window noise. In Alzheimer's disease and depression, the descriptive Mann--Whitney $p$-values of the subject scores were below $10^{-4}$ in every configuration; in PTSD they were 0.02--0.03 with all features.
+
+\paragraph*{The amplitude confound} Removing the 95 absolute-power features did not change the AUC in Alzheimer's disease (0.81--0.82) or depression (0.93--0.94), even though absolute power accounted for 38--44~\% of the total $|\mathrm{SHAP}|$ in those models: the relative-power and entropy features carried the same information. In PTSD, by contrast, the subject-level AUC fell from 0.83--0.86 to 0.50--0.67 ($p = 0.20$--0.53), and it fell further with longer windows. The PTSD classifier therefore relied on signal amplitude, which in this dataset differs by a factor of two between groups and may reflect the recording (inside an MR scanner, preprocessed by the original authors) rather than the disorder.
+
+\begin{table}[t]
+\centering\footnotesize
+\setlength{\tabcolsep}{2.5pt}
+\caption{Classifier performance over the 16 configurations: range of window- and subject-level AUC, median subject-level AUC, range of subject-level balanced accuracy (BAcc) and best configuration.}
+\label{tab:clf}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}llccccc@{}}
+\toprule
+ & & AUC & AUC & AUC & BAcc & \\
+Dataset & Features & window & subject & median & subject & Best \\
+\midrule
+\tabla{clasificador.tex}
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.85\textwidth]{fig_auc_sujeto.png}
+\caption{Cross-validated subject-level AUC by window length and overlap, with all features (top) and without absolute power (bottom). The dotted line marks chance.}
+\label{fig:auc}
+\end{figure*}
+
+\subsection{SHAP relevance}
+\paragraph*{What the models use} The feature types with the largest share of $|\mathrm{SHAP}|$ differed between datasets (Fig.~\ref{fig:shaptypes}). In Alzheimer's disease, relative theta power led (10.6~\% on average over configurations), followed by absolute gamma and beta power and permutation entropy; by band, entropies (21.8~\%) and theta (19.8~\%) dominated, and the most relevant channels were O2 and the temporal channels (T5, T3, T4), with F7. In depression, absolute and relative beta power and the permutation and spectral entropies were the most relevant (10--11~\% each); entropies as a group reached 27.7~\%, and the most relevant channels were C3, T5, F7 and Fz. In PTSD, absolute beta power (15.5~\%) and relative gamma power (13.5~\%) led, and absolute power as a family took about 60~\% of the total; the most relevant channels were T6, Cz and F8. Without absolute power, the entropies became the most relevant family in all three datasets (34--40~\% of the total).
+
+\paragraph*{How much the explanation depends on the configuration} The feature importances were very similar across configurations (Fig.~\ref{fig:spearman}, Table~\ref{tab:spearman}). For the same window length, different overlaps gave virtually the same ranking (median Spearman $\rho = 0.99$, and the same 10 most important features). Across window lengths the agreement was lower but still high (median $\rho$ of 0.93--0.94, minimum 0.81--0.88, between 1~s and 8~s windows), and 6 to 9 of the 10 most important features were shared. The largest change was relative gamma power in PTSD, whose share fell from 17--19~\% with 1--2~s windows to 8--9~\% with 4--8~s windows.
+
+\begin{table}[t]
+\centering\footnotesize
+\setlength{\tabcolsep}{3pt}
+\caption{Agreement of SHAP importances between configurations (247 features): median Spearman $\rho$ between configurations with the same or a different window length, minimum $\rho$, and median number of shared top-10 features.}
+\label{tab:spearman}
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+ & \multicolumn{2}{c}{Median $\rho$} & Min. $\rho$ & \multicolumn{2}{c}{Shared top 10} \\
+\cmidrule(lr){2-3}\cmidrule(l){5-6}
+Dataset & same $L$ & diff. $L$ & diff. $L$ & same $L$ & diff. $L$ \\
+\midrule
+\tabla{shap_spearman.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig_shap_tipos.png}
+\caption{Share of the total $|\mathrm{SHAP}|$ (\%) of each feature type, summed over the 19 channels, for each configuration (models with all 247 features).}
+\label{fig:shaptypes}
+\end{figure*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.95\textwidth]{fig_shap_spearman.png}
+\caption{Spearman correlation between the 247-feature SHAP importance vectors of every pair of configurations. Blocks group configurations with the same window length.}
+\label{fig:spearman}
+\end{figure*}
+
+% =============================================================================================
+\section{Discussion}
+
+\paragraph*{Overlap buys windows, not information} Every metric that depends on the subject-level average was insensitive to overlap: the between-halves ICC, the between-window CV, the KPSS pass rate, the classifier AUC and the SHAP ranking. What overlap did change was the redundancy between consecutive windows ($\rho_1$ from about 0.1 to 0.65) and the cost (about $2\times$ at 50~\% and $4\times$ at 75~\% for spectral features, and the same factors for sample entropy). The effective number of windows grew by only 40--60~\% from 0 to 50~\% overlap, and not at all beyond. This is the behavior expected from Welch's method~\cite{welch1967}, and it has a practical consequence: overlapped windows inflate the number of samples a classifier sees without adding independent evidence, which is why subject-wise validation~\cite{saeb2017} and per-subject weighting are necessary. For averaged features, 0--50~\% overlap is enough.
+
+\paragraph*{Window length is the parameter that matters} Longer windows reduced the variability of single-window estimates (the CV of power fell by half from 1 to 8~s), improved the frequency resolution and did not improve classification in any dataset, but they also discarded more data, and unequally between groups. In two of three datasets, patients lost up to 1.6--3.4 times more windows than controls with 8~s windows, and two subjects fell below the minimum needed for the reliability analysis. Short windows, in turn, change what some features mean: in PTSD, relative gamma power was more important with 1--2~s windows, and sample entropy lost reliability with 8~s windows. A window of 2 to 4~s was a reasonable compromise in all three datasets: low per-window variability, at most 3.5~\% windows lost in PTSD and depression and 11.7~\% in Alzheimer's disease, and AUCs within 0.03 of the best configuration.
+
+\paragraph*{Stationarity tests saturate after band-pass filtering} KPSS rejected level stationarity in almost no window longer than 1~s. A 1~Hz high-pass filter removes the slow trends KPSS is designed to detect, so the test answers a question the preprocessing has already settled. The variance-ratio criterion showed the opposite trend to the usual intuition (more \enquote{non-stationary} short windows), which is better explained by the larger sampling error of short-window variances than by the physiology. A meaningful stationarity analysis of filtered EEG needs a null distribution, for example from phase-randomized surrogates of each window.
+
+\paragraph*{Relevance is robust, but amplitude can mislead} SHAP rankings were stable across configurations, so the explanation of a model does not hinge on the choice of window. However, a stable explanation is not necessarily a meaningful one. In PTSD, the model with all features performed well (AUC 0.83--0.86) but collapsed to near chance without absolute power. Together with the two-fold amplitude difference between groups, the recording inside an MR scanner and the preprocessing done by the original authors, this suggests that the PTSD classifier separates recordings, not disorders. In Alzheimer's disease and depression, the classification survived the removal of absolute power, and the relevant features (theta slowing and temporal channels in Alzheimer's disease; beta power and entropies in depression) are in line with findings frequently reported for these disorders.
+
+\paragraph*{Implications for OnTEPT and similar resources} Window length and overlap should be stored with every EEG feature. For subject-level features, overlap mostly affects cost and can be fixed at 0--50~\%. Window length affects variability, data loss and the meaning of some features, so it should be reported and, ideally, chosen once per study. The scoping review~\cite{salazar2025review} found that the lack of standardized protocols limits comparisons; a minimal reporting set (window length, overlap, artifact rule, windows lost per group) would address part of the problem.
+
+% =============================================================================================
+\section{Limitations}
+\begin{itemize}
+  \item The PTSD dataset has only 12 subjects, recorded inside an MR scanner and preprocessed by its authors; its AUCs have large uncertainty~\cite{varoquaux2018}, and its results should not be read as evidence about PTSD.
+  \item Comparisons between datasets are confounded by amplifier, population and setting; valid comparisons are between configurations within a dataset.
+  \item Each subject contributes 240~s, which discards most of the long Alzheimer's recordings, and stability was measured within a single session.
+  \item The amplitude-threshold artifact rule does not detect small muscle artifacts, and gamma is limited to 30--40~Hz.
+  \item The classifier uses a fixed regularization ($C = 0.1$) without nested tuning, and only one model family.
+  \item The effective number of windows uses an AR(1) approximation, which is conservative at 75~\% overlap. KPSS and the variance ratio have no surrogate-based null distribution.
+  \item Times were measured on a shared workstation and are only comparable between configurations.
+\end{itemize}
+
+% =============================================================================================
+\section{Conclusions}
+Across three disorders and 16 window configurations, overlap changed the cost of feature extraction (up to four times) and the redundancy between windows, but not the reliability, stationarity, classification performance or SHAP relevance of subject-level EEG features. Window length was the parameter with consequences: it reduced single-window variability, but longer windows lost more data and did so unequally between patients and controls. SHAP rankings were stable across configurations, but in the PTSD dataset the model depended on signal amplitude and failed without absolute power. We recommend reporting window length, overlap, artifact rule and window loss by group with any EEG feature set, using 2--4~s windows with 0--50~\% overlap as a default for resting-state spectral features, and always testing models without amplitude-dependent features.
+
+\section*{Data and Code Availability}
+All datasets are public (Table~\ref{tab:datasets}). The code that downloads the data and reproduces every number, table and figure of this paper (\texttt{descargar\_datos.py}, \texttt{paso2\_features.py}, \texttt{paso3\_clasificador.py} and \texttt{material\_reporte.py}) is in the project repository. Table values are read directly from the result files.

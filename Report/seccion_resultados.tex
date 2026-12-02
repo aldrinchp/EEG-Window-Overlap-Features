@@ -1,0 +1,179 @@
+% =============================================================================================
+\section{Results}
+
+\subsection{Data quality and the 8~s exception}
+The median fraction of seconds marked as artifacts was 0--4~\% per group (Table~\ref{tab:sample}). All 132 included subjects entered the classifiers in every configuration. For the between-halves ICC, the rule of at least five clean windows per half in all 16 configurations excluded two subjects, both because of the 8~s windows: sub-030 (Alzheimer's, 7 clean 8~s windows out of 30) and MDD\_S1 (depression, 10 out of 30). The ICC therefore uses 12, 64 and 54 subjects. These two subjects were kept in all other analyses.
+
+\begin{table}[t]
+\centering\footnotesize
+\caption{Final sample and median percentage of seconds marked as artifacts.}
+\label{tab:sample}
+\begin{tabular}{@{}llrrr@{}}
+\toprule
+Dataset & Group & Available & Included & Artifact s (\%) \\
+\midrule
+\tabla{muestra.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph*{Unequal data loss between groups} Window loss grew with window length, because a single artifact second discards the whole window, and it was not balanced between groups (Fig.~\ref{fig:loss}, Table~\ref{tab:loss}). With 8~s windows and no overlap, Alzheimer's patients lost 22.0~\% of their windows and controls 13.4~\%; in depression the figures were 8.5~\% and 2.5~\%. In PTSD the imbalance was reversed (2.2~\% in patients and 10.0~\% in controls). Overlap did not change these percentages. Long windows therefore make the clean sample less representative in one of the groups.
+
+\begin{table}[t]
+\centering\footnotesize
+\caption{Windows lost to artifacts by group (\%, no overlap) and minimum number of clean 8~s windows of a subject.}
+\label{tab:loss}
+\begin{tabular}{@{}llrrrrr@{}}
+\toprule
+ & & \multicolumn{4}{c}{Window length} & Min. \\
+\cmidrule(lr){3-6}
+Dataset & Group & 1 s & 2 s & 4 s & 8 s & 8 s \\
+\midrule
+\tabla{perdida_grupos.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.9\textwidth]{fig_perdida_grupos.png}
+\caption{Windows lost to artifacts by group. Thick lines: no overlap; thin lines: 25, 50 and 75~\% overlap, which nearly coincide.}
+\label{fig:loss}
+\end{figure*}
+
+\subsection{Between-halves stability is at its ceiling}
+The ICC between halves was high in every configuration (Fig.~\ref{fig:icc}, Table~\ref{tab:icc}): the median over the 247 features was 0.91--0.93 in PTSD, 0.92--0.94 in Alzheimer's disease and 0.95--0.96 in depression. Overlap did not change it, and window length had small effects. The largest one was in sample entropy of the PTSD dataset, whose median ICC fell from 0.93 with 1~s windows to 0.82 with 8~s windows. The least stable features were relative delta and alpha power in PTSD. Because each half averages tens to hundreds of windows, the per-window noise is averaged out, and this metric cannot show the effect of overlap.
+
+\begin{table}[t]
+\centering\footnotesize
+\caption{Median ICC(A,1) between halves by feature family: range (minimum--maximum) over the 16 configurations.}
+\label{tab:icc}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Family & PTSD & Alzheimer's & Depression \\
+\midrule
+\tabla{estabilidad_familias.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig_estabilidad_icc.png}
+\caption{Between-halves ICC(A,1) for each feature type and configuration (median over the 19 channels). Darker is more stable. $n$: subjects with at least five clean windows per half in all configurations.}
+\label{fig:icc}
+\end{figure*}
+
+\subsection{Window-level variability: length matters, overlap does not}
+The between-window CV depended on window length and not on overlap (Fig.~\ref{fig:cv}, Table~\ref{tab:cv}). From 1 to 8~s, the median CV of absolute (linear) power fell from 0.75--0.92 to 0.32--0.46, and that of relative power from 0.60--0.65 to 0.30--0.36, consistent with the variance of a periodogram estimate decreasing as more cycles fall in the window. Entropies varied much less between windows (CV of 0.02--0.14). For a fixed length, the four overlaps gave practically the same CV, as expected: overlap changes how many windows are drawn, not how variable each one is.
+
+\begin{table*}[t]
+\centering\footnotesize
+\setlength{\tabcolsep}{2.5pt}
+\caption{Median between-window CV by feature family and window length (no overlap). Absolute power on the linear scale.}
+\label{tab:cv}
+\begin{tabular}{@{}l*{12}{r}@{}}
+\toprule
+ & \multicolumn{4}{c}{PTSD} & \multicolumn{4}{c}{Alzheimer's} & \multicolumn{4}{c}{Depression} \\
+\cmidrule(lr){2-5}\cmidrule(lr){6-9}\cmidrule(l){10-13}
+Family & 1 & 2 & 4 & 8 & 1 & 2 & 4 & 8 & 1 & 2 & 4 & 8 \\
+\midrule
+\tabla{cv_familias.tex}
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig_cv_ventanas.png}
+\caption{Between-window coefficient of variation (median over channels and subjects; logarithmic color scale). Columns within each window length are the four overlaps.}
+\label{fig:cv}
+\end{figure*}
+
+\paragraph*{Overlap creates redundancy} The lag-1 autocorrelation between consecutive windows is the metric that reveals overlap (Fig.~\ref{fig:autocorr}, Table~\ref{tab:autocorr}). Without overlap, the median $\rho_1$ was 0.09--0.17; it rose to 0.22--0.33 with 50~\% and to 0.61--0.67 with 75~\%. Entropies, especially permutation entropy (0.81--0.87 at 75~\%), were the most redundant. The effective number of windows (Fig.~\ref{fig:neff}) grew much less than the nominal number: from 0 to 50~\% overlap, the nominal number doubles, but the effective number increased by only 40--60~\%. At 75~\% the AR(1) approximation is conservative, because the correlation of overlapped windows does not decay geometrically, so the drop at 75~\% in Fig.~\ref{fig:neff} should be read as \enquote{no further gain}. The overlap paid for itself in windows, not in information.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig_autocorr_ventanas.png}
+\caption{Lag-1 autocorrelation between consecutive windows (median over channels and subjects). It increases with overlap for every feature type and window length.}
+\label{fig:autocorr}
+\end{figure*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.9\textwidth]{fig_ventanas_efectivas.png}
+\caption{Nominal (dashed) and effective (solid) windows per subject, $n_\mathrm{eff} = n(1-\rho_1)/(1+\rho_1)$, median over features and subjects.}
+\label{fig:neff}
+\end{figure*}
+
+\begin{table}[t]
+\centering\footnotesize
+\setlength{\tabcolsep}{3pt}
+\caption{Median lag-1 autocorrelation between consecutive windows ($\rho_1$) and median effective windows per subject ($n_\mathrm{eff}$).}
+\label{tab:autocorr}
+\begin{tabular}{@{}llrrrrrr@{}}
+\toprule
+ & & \multicolumn{2}{c}{PTSD} & \multicolumn{2}{c}{Alzheimer's} & \multicolumn{2}{c}{Depression} \\
+\cmidrule(lr){3-4}\cmidrule(lr){5-6}\cmidrule(l){7-8}
+$L$ & $s$ & $\rho_1$ & $n_\mathrm{eff}$ & $\rho_1$ & $n_\mathrm{eff}$ & $\rho_1$ & $n_\mathrm{eff}$ \\
+\midrule
+\tabla{autocorrelacion.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Stationarity}
+The KPSS pass rate was nearly flat (Table~\ref{tab:kpss}): 98.4--99.8~\% of the 1~s window--channel pairs and practically 100~\% of the longer ones were stationary in level at 5~\%, except for the Alzheimer's dataset with 1~s windows (92.4~\% in patients and 93.8~\% in controls). As anticipated, after a 1~Hz high-pass filter the windows have no slow trends left for KPSS to detect, and the lower rate of the shortest windows is consistent with delta waves (1--4~Hz) acting as level shifts within one second. The alternative criterion, a variance ratio larger than 2 between the halves of a window, decreased with window length (from 15--32~\% at 1~s to 4--14~\% at 8~s; Fig.~\ref{fig:varratio}). This decrease does not show that long windows are more stationary: the variance of a half-window is estimated from fewer samples when the window is short, so the ratio is noisier. Neither criterion distinguishes non-stationarity from estimation noise without a reference distribution. Overlap did not affect either metric.
+
+\begin{table}[t]
+\centering\footnotesize
+\setlength{\tabcolsep}{3pt}
+\caption{Window--channel pairs stationary by KPSS at 5~\% and with half-to-half variance ratio $> 2$ (\%, no overlap).}
+\label{tab:kpss}
+\begin{tabular}{@{}ll*{8}{r}@{}}
+\toprule
+ & & \multicolumn{4}{c}{KPSS stationary} & \multicolumn{4}{c}{Variance ratio $>2$} \\
+\cmidrule(lr){3-6}\cmidrule(l){7-10}
+ & & 1 s & 2 s & 4 s & 8 s & 1 s & 2 s & 4 s & 8 s \\
+\midrule
+\tabla{estacionariedad.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.9\textwidth]{fig_var_ratio.png}
+\caption{Window--channel pairs whose two halves differ in variance by more than a factor of 2.}
+\label{fig:varratio}
+\end{figure*}
+
+\subsection{Sample entropy and computational cost}
+SampEn was defined in every window: with $r = 0.2\,\sigma$, even 1~s windows (256 samples) had matches of length 3, so no value was missing. Its between-halves ICC was the lowest of the 13 types in Alzheimer's disease (0.83--0.86) and decreased with window length in PTSD (from 0.93 to 0.82).
+
+The time of the 228 spectral and permutation features depended almost only on overlap (Fig.~\ref{fig:cost}, Table~\ref{tab:cost}): about 100~ms per subject without overlap, about $2\times$ with 50~\% and about $4\times$ with 75~\%, whatever the window length, because each sample is processed once per window that contains it. SampEn was more expensive than all the other features together, and its cost grew with window length as well as with overlap, because the number of template comparisons grows with the square of the window length: with 12 threads, 0.14~s per subject for 1~s windows without overlap and 3.9~s for 8~s windows with 75~\% overlap. The KPSS statistic added 6--48~ms.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig_ventanas_tiempo.png}
+\caption{Clean windows per subject, extraction time of the 228 spectral and permutation features (single-threaded NumPy) and sample entropy time (Numba, 12 threads), medians over the 132 subjects.}
+\label{fig:cost}
+\end{figure*}
+
+\begin{table}[t]
+\centering\footnotesize
+\setlength{\tabcolsep}{3pt}
+\caption{Cost per configuration: clean windows and time per subject (medians) and windows lost to artifacts in each dataset.}
+\label{tab:cost}
+\begin{tabular}{@{}llrrrrrr@{}}
+\toprule
+ & & & 228 f. & SampEn & \multicolumn{3}{c}{Lost windows (\%)} \\
+\cmidrule(l){6-8}
+$L$ & $s$ & Win. & (ms) & (s) & PTSD & AD & MDD \\
+\midrule
+\tabla{costo.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\input{seccion_clasificador}

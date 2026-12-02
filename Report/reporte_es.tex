@@ -1,0 +1,453 @@
+% Versión en español del artículo final (IEEEtran, conferencia). Archivo único: incluye el resumen,
+% los resultados y el clasificador que en la versión inglesa están en seccion_*.tex.
+% Compilar desde esta carpeta:  latexmk -pdf reporte_es.tex
+% Las figuras (rótulos en inglés) se leen de ../resultados/paso2/ y ../resultados/paso3/, y las filas de las
+% tablas de ../resultados/tablas/es/ (generadas por material_reporte.py).
+\documentclass[conference,a4paper]{IEEEtran}
+\IEEEoverridecommandlockouts
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[spanish,es-noshorthands,es-tabla,es-nodecimaldot]{babel}
+\usepackage{cite}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta}
+\usepackage{siunitx}
+\sisetup{output-decimal-marker={,}}
+\usepackage[hidelinks]{hyperref}
+\usepackage{url}
+\usepackage[autostyle]{csquotes}
+
+\graphicspath{{../resultados/paso2/}{../resultados/paso3/}}
+\makeatletter  % \input primitivo: filas generadas por material_reporte.py desde los CSV
+\newcommand{\tabla}[1]{\@@input ../resultados/tablas/es/#1 }
+\makeatother
+\newcommand{\uV}{\si{\micro\volt}}
+\definecolor{azul}{HTML}{2A78D6}
+\definecolor{gris}{HTML}{52514E}
+\renewcommand{\IEEEkeywordsname}{Palabras clave}
+
+\begin{document}
+
+\title{Longitud de ventana y solapamiento\\ en características de EEG en reposo:\\ estabilidad, estacionariedad, costo\\ y relevancia SHAP en tres trastornos}
+
+\author{
+\IEEEauthorblockN{Jhony Alfonso Peñaherrera Loor, Aldrin Josue Chavez Piguave,\\
+Marck Anthony Chiza Segovia y Fernando Chalanero Chantera Matango}
+\IEEEauthorblockA{Curso de Procesos Estocásticos (Prof. Diego H. Peluffo-Ordóñez)\\
+Escuela de Ciencias Matemáticas y Computacionales, Universidad Yachay Tech, Ecuador}
+}
+
+\maketitle
+
+\begin{abstract}
+Las características de EEG se calculan sobre ventanas cuya longitud y solapamiento rara vez se justifican o se reportan; la ontología OnTEPT para el trastorno de estrés postraumático (TEPT), por ejemplo, almacena características EEG sin estos parámetros. Estudiamos cómo la longitud de ventana (1, 2, 4 y 8~s) y el solapamiento (0, 25, 50 y 75~\%) afectan la estabilidad, la estacionariedad, el costo computacional y la relevancia SHAP de características de EEG en reposo, en tres conjuntos de datos públicos de trastornos distintos: TEPT (6 pacientes, 6 controles), enfermedad de Alzheimer (36, 29) y depresión mayor (28, 27). Todos los registros se armonizaron (19 canales, 256~Hz, 1--40~Hz, referencia promedio, 240~s, rechazo de artefactos) y se calcularon 247 características por ventana: potencia absoluta y relativa en cinco bandas y entropías espectral, de permutación y muestral. El solapamiento no cambió la confiabilidad entre mitades (ICC mediano 0,91--0,96), la variabilidad entre ventanas, la estacionariedad según KPSS (92--100~\% de ventanas estacionarias), la clasificación por sujeto (AUC 0,82--0,93) ni los rankings SHAP (Spearman mediano de 0,99 entre solapamientos). Sí aumentó la redundancia entre ventanas consecutivas (autocorrelación de lag 1 de cerca de 0,1 a 0,65) y el costo (unas 4 veces con 75~\%), mientras que el número efectivo de ventanas creció como mucho un 60~\%. La longitud de ventana importó más: las ventanas de 8~s redujeron a la mitad la variabilidad por ventana de la potencia por bandas, pero perdieron hasta el 22~\% de las ventanas por artefactos, hasta 3,4 veces más en pacientes que en controles. Sin la potencia absoluta, la clasificación no cambió en Alzheimer ni en depresión, pero cayó al nivel del azar en TEPT, lo que revela un confusor de amplitud. Recomendamos reportar los parámetros de ventana y la pérdida de datos por grupo junto con todo conjunto de características EEG.
+\end{abstract}
+
+\begin{IEEEkeywords}
+EEG, ventanas, solapamiento, confiabilidad de características, estacionariedad, entropía muestral, SHAP, TEPT, enfermedad de Alzheimer, depresión mayor
+\end{IEEEkeywords}
+
+% =============================================================================================
+\section{Introducción}
+
+Las características cuantitativas de EEG casi siempre se calculan sobre segmentos cortos de la señal, o \emph{ventanas}: el registro se corta en ventanas de longitud $L$ que pueden solaparse una fracción $s$, en cada ventana se calcula una característica y los valores se promedian o se pasan a un clasificador. Estos dos parámetros rara vez se justifican y a menudo ni siquiera se reportan. La revisión de alcance de Salazar-Castro et al.~\cite{salazar2025review}, que analizó 73 estudios de EEG sobre trastorno de estrés postraumático (TEPT), describe la segmentación como un paso habitual del preprocesamiento y señala la falta de protocolos estandarizados de adquisición y análisis como un obstáculo para la reproducibilidad. La ontología OnTEPT~\cite{salazar2026}, construida por el mismo grupo, integra 36 características cuantitativas de EEG de 41 participantes y modela cada \emph{segmento} solo por su índice temporal; la longitud de ventana y el solapamiento con que se calcularon las características no forman parte del modelo.
+
+Este artículo plantea una pregunta sencilla: \emph{¿cómo afectan la longitud de ventana y el solapamiento a la estabilidad, la estacionariedad, el costo computacional y la relevancia (SHAP) de las características EEG?} Siguiendo la retroalimentación a nuestra propuesta inicial, que se limitaba al TEPT, la respondemos en tres conjuntos de datos públicos de EEG en reposo de tres trastornos distintos (TEPT, enfermedad de Alzheimer y trastorno depresivo mayor), porque se sabe que el EEG por sí solo no basta para detectar el TEPT~\cite{salazar2025review} y un único conjunto pequeño no permitiría conclusiones generales. Las contribuciones son:
+\begin{enumerate}
+  \item Un procesamiento de armonización común para tres conjuntos heterogéneos (132 sujetos) y una grilla de $4 \times 4$ longitudes de ventana (1, 2, 4 y 8~s) y solapamientos (0, 25, 50 y 75~\%), en la que cada grilla es un subconjunto exacto de la grilla de 75~\%.
+  \item Métricas de estabilidad a nivel de ventana (coeficiente de variación entre ventanas y autocorrelación de lag 1) que, a diferencia de la correlación intraclase entre mitades, muestran el efecto del solapamiento.
+  \item Una prueba de estacionariedad por ventana (KPSS), la entropía muestral y su costo computacional, con implementaciones vectorizadas validadas contra código de referencia.
+  \item Clasificadores con validación cruzada por sujeto para cada conjunto y configuración, con valores SHAP exactos agregados por tipo de característica, banda de frecuencia y canal, con y sin las características que dependen de la amplitud.
+\end{enumerate}
+Se trata de un estudio metodológico exploratorio, no de una herramienta diagnóstica.
+
+% =============================================================================================
+\section{Trabajos relacionados}
+
+\paragraph*{EEG en TEPT} Salazar-Castro et al.~\cite{salazar2025review} encontraron que la potencia por bandas, sobre todo alfa, y los potenciales relacionados con eventos dominan la literatura sobre TEPT; las máquinas de vectores de soporte reportan las mayores exactitudes, pero la mayoría de los conjuntos de datos tiene entre 12 y 30 participantes y muchos estudios no describen sus poblaciones. Los pocos conjuntos abiertos de TEPT tienen limitaciones importantes: el de du Bois et al.~\cite{dubois2022} no tiene controles sanos, Park et al.~\cite{park2021} publican solo características ya calculadas y TDBRAIN~\cite{vandijk2022} no contiene un grupo con TEPT. OnTEPT~\cite{salazar2026} formaliza los criterios del DSM-5 y la CIE-11 junto con datos psicométricos y de EEG, pero sus características EEG no llevan información sobre cómo se calcularon.
+
+\paragraph*{Confiabilidad de las características EEG} Gudmundsson et al.~\cite{gudmundsson2007} compararon la confiabilidad test--retest de muchas características cuantitativas de EEG en reposo y encontraron que la potencia espectral, en especial la relativa, está entre las más confiables. La confiabilidad suele resumirse con el coeficiente de correlación intraclase (ICC)~\cite{shrout1979,mcgraw1996,koo2016}. Promediar ventanas solapadas equivale al método de Welch~\cite{welch1967}, cuya reducción de varianza se satura cuando el solapamiento hace que las ventanas consecutivas estén muy correlacionadas; por eso se espera que una característica promediada sea insensible al solapamiento, mientras que las cantidades a nivel de ventana no lo son.
+
+\paragraph*{Validación e interpretación} La validación cruzada por registro, en la que ventanas de un mismo sujeto aparecen en particiones de entrenamiento y de prueba, sobreestima mucho la exactitud en el aprendizaje automático clínico~\cite{saeb2017}; con muestras pequeñas, las exactitudes de validación cruzada tienen además barras de error grandes~\cite{varoquaux2018}. SHAP~\cite{lundberg2017} atribuye cada predicción a las características de entrada; para un modelo lineal con características independientes tiene una forma cerrada, que es la que usamos.
+
+% =============================================================================================
+\section{Datos}
+
+La Tabla~\ref{tab:datasets} resume los tres conjuntos de datos. Difieren en sitio, amplificador, población, frecuencia de muestreo, referencia, duración y preprocesamiento previo, por lo que las señales se armonizaron y se entrenó \emph{un modelo por conjunto}: un modelo conjunto podría aprender a reconocer el amplificador en lugar de la enfermedad.
+
+\begin{table}[t]
+\centering\footnotesize
+\caption{Conjuntos de datos.}
+\label{tab:datasets}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{1.45cm} >{\raggedright\arraybackslash}p{2.05cm} >{\raggedright\arraybackslash}p{2.05cm} >{\raggedright\arraybackslash}p{2.05cm}@{}}
+\toprule
+ & TEPT & Alzheimer & Depresión \\
+\midrule
+Fuente & Rahmani et al.~\cite{rahmani2018,rahmani2018datos} & Miltiadous et al.~\cite{miltiadous2023,openneuro2026ds004504} & Mumtaz et al.~\cite{mumtaz2017,mumtaz2016datos} \\
+Pacientes / controles & 6 / 6 (TEPT de combate, hombres) & 36 / 29 & 34 / 30 disponibles \\
+Registro & Dentro de un resonador, con fMRI simultánea & Clínico, ojos cerrados & Ojos cerrados \\
+Canales, muestreo & 31 + ECG, 250 Hz & 19, 500 Hz & 19 + aux., 256 Hz \\
+Referencia & FCz & Cz & Orejas unidas \\
+Duración & 520 s & 5--21 min & $\approx$5 min \\
+Procesado previo & Sí (artefactos de RM, 40 Hz, ICA) & No & No \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph*{Control de calidad} En el conjunto de depresión, seis archivos de ojos cerrados no se pueden descargar (enlaces rotos), dos pares de archivos son idénticos byte a byte bajo nombres distintos (se descartó la copia con el número mayor; los duplicados se detectan en todos los conjuntos con un hash MD5 de la señal) y un registro (180~s) es más corto que la duración común. La muestra final tiene 132 sujetos: 6/6 (TEPT), 36/29 (Alzheimer) y 28/27 (depresión). En el conjunto de depresión, los canales auxiliares aparecen casi solo en archivos de controles; se usan solo los 19 canales comunes, para que el formato del archivo no pueda revelar el grupo.
+
+% =============================================================================================
+\section{Métodos}
+
+La Fig.~\ref{fig:pipeline} resume el análisis. Todo se implementó en Python con NumPy, SciPy~\cite{virtanen2020}, MNE~\cite{gramfort2013}, Numba~\cite{lam2015}, statsmodels~\cite{seabold2010} y scikit-learn~\cite{pedregosa2011}; el código y las versiones exactas de las bibliotecas están en el repositorio del proyecto.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+    caja/.style={draw=azul, fill=azul!7, rounded corners=2pt, align=center, font=\scriptsize,
+                 minimum height=8mm, text width=17mm, inner sep=2pt},
+    analisis/.style={caja, draw=gris, fill=gris!6},
+    flecha/.style={-{Stealth[length=1.6mm]}, semithick, draw=gris},
+    node distance=4mm and 3mm]
+  \node[caja] (a) {19 canales, \uV};
+  \node[caja, right=of a] (b) {256 Hz, 1--40 Hz};
+  \node[caja, right=of b] (c) {Ref. promedio, 240 s, artefactos};
+  \node[analisis, below=of c] (d) {16 configu\-raciones de ventana};
+  \node[analisis, left=of d] (e) {247 caracte\-rísticas por ventana};
+  \node[analisis, left=of e] (f) {Estabilidad, KPSS, costo};
+  \node[analisis, below=of f] (g) {Regresión logística por conjunto};
+  \node[analisis, right=of g] (h) {SHAP exacto};
+  \foreach \x/\y in {a/b, b/c, c/d, d/e, e/f, f/g, g/h}
+    \draw[flecha] (\x) -- (\y);
+\end{tikzpicture}
+\caption{Procesamiento. Fila superior: armonización de la señal, idéntica para los tres conjuntos. Filas central e inferior: segmentación, características y evaluación.}
+\label{fig:pipeline}
+\end{figure}
+
+\subsection{Armonización}
+\label{sec:harmonization}
+Todos los registros se redujeron a los 19 canales del sistema 10--20 comunes a los tres conjuntos (T7, T8, P7 y P8 renombrados como T3, T4, T5 y T6 en el conjunto de TEPT), expresados en \uV, remuestreados a 256~Hz con un filtro polifásico, filtrados entre 1 y 40~Hz (Butterworth de orden 4 y fase cero) y rereferenciados a la referencia promedio. El límite de 40~Hz lo impone el conjunto de TEPT, que ya venía filtrado a 40~Hz. A 256~Hz, todos los avances de la grilla son un número entero de muestras (a 250~Hz, una ventana de 1~s con 75~\% de solapamiento necesitaría un avance de 62,5 muestras). Se conservaron los segundos 1 a 241 de cada registro (240~s por sujeto), para que todos los sujetos aporten la misma cantidad de datos. Un segundo se marcó como artefacto si algún canal superaba 150~\uV\ pico a pico, y se descartó toda ventana que tocara un segundo marcado. El umbral se eligió tras comparar 100, 150, 200 y 300~\uV: con 100~\uV\ se rechazaba hasta el 32~\% de los segundos de algunos controles de depresión con alfa naturalmente grande. La Fig.~\ref{fig:example} muestra el efecto en un registro real.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig_ejemplo_senal.png}
+\caption{Ejemplo: control sub-050 del conjunto de Alzheimer (potencia alfa relativa en O1 igual a la mediana de los controles). (A)~Cuatro segundos del canal O1, en bruto y preprocesados. (B)~Espectro de una ventana de 4~s y promedio de todas las ventanas limpias; los rótulos dan la potencia relativa de cada banda.}
+\label{fig:example}
+\end{figure}
+
+\subsection{Segmentación en ventanas}
+Cada registro armonizado (19 canales, 61\,440 muestras) se cortó en ventanas de longitud $L \in \{1, 2, 4, 8\}$~s con solapamiento $s \in \{0, 25, 50, 75\}$~\%, es decir, con un avance de $L(1-s)$. Todos los avances son múltiplos de $L/4$ y todas las grillas empiezan en la muestra 0, de modo que las ventanas de las grillas de 0, 25 y 50~\% son un subconjunto exacto de la grilla de 75~\%; las características costosas se calcularon una sola vez sobre la grilla de 75~\% y luego se submuestrearon. El solapamiento aumenta el número de ventanas pero no la cantidad de datos independientes: con 75~\%, cada muestra aparece en cuatro ventanas. La longitud de ventana fija la resolución en frecuencia, $\Delta f = 1/L$ (de 1 a 0,125~Hz), y la probabilidad de perder una ventana por un único artefacto.
+
+\subsection{Características}
+Para cada ventana y canal se calculó el periodograma con ventana de Hann, $S(f_k)$ (\si{\micro\volt\squared\per\hertz}), tras restar la media de la ventana. Promediar estos periodogramas sobre las ventanas de un sujeto es exactamente el método de Welch~\cite{welch1967}. Con cinco bandas, delta $[1,4)$, theta $[4,8)$, alfa $[8,13)$, beta $[13,30)$ y gamma $[30,40)$~Hz,
+\begin{gather}
+  P_b = \sum_{f_k \in b} S(f_k)\,\Delta f,\qquad \mathrm{abs}_b = \log_{10} P_b,\\
+  \mathrm{rel}_b = \frac{P_b}{\sum_{1 \le f_k < 40} S(f_k)\,\Delta f}.
+\end{gather}
+La potencia relativa es un cociente y cancela la escala de amplitud (ganancia del amplificador, impedancia, grosor del cráneo); la potencia absoluta no. Tres entropías completan el conjunto. La entropía espectral~\cite{inouye1991} es la entropía de Shannon normalizada del espectro en $[1,40)$~Hz; como el número de puntos de frecuencia crece con $L$, sus valores no son comparables entre longitudes de ventana, aunque su estabilidad sí lo es. La entropía de permutación~\cite{bandt2002} (orden 3, retardo 1) es la entropía normalizada de los patrones ordinales de tres muestras consecutivas. La entropía muestral~\cite{richman2000} es
+\begin{equation}
+  \mathrm{SampEn}(m, r) = -\ln \frac{A}{B},
+\end{equation}
+donde $B$ y $A$ cuentan los pares de plantillas de longitud $m$ y $m+1$ cuya distancia de Chebyshov es como mucho $r$, sin contar las autocoincidencias; usamos $m=2$ y $r = 0{,}2\,\sigma$ de cada ventana. SampEn no está definida cuando $A=0$, lo que puede ocurrir en ventanas cortas; esos valores se conservaron como faltantes y se reporta su frecuencia. Los 13 tipos de características en 19 canales dan 247 características por ventana. SampEn se implementó en Numba (en paralelo sobre los pares ventana--canal) y se comprobó contra una implementación directa; su tiempo se midió por separado.
+
+\subsection{Estabilidad}
+\paragraph*{Entre mitades} Para cada sujeto, configuración y característica se promediaron las ventanas limpias de la primera (0--120~s) y de la segunda mitad (120--240~s), y la concordancia entre mitades se midió con el ICC(A,1)~\cite{mcgraw1996}, interpretado con los umbrales de Koo y Li~\cite{koo2016}. Se usaron los mismos sujetos en las 16 configuraciones: los que tenían al menos cinco ventanas limpias en cada mitad en todas las configuraciones.
+
+\paragraph*{Entre ventanas} Como el ICC entre mitades está cerca de su techo, se añadieron dos métricas a nivel de ventana. El \emph{coeficiente de variación} (CV) entre las ventanas de un sujeto mide cuánto se aparta una ventana individual del valor típico del sujeto; para la potencia absoluta se calculó sobre la potencia lineal, no sobre su logaritmo. La \emph{autocorrelación de lag 1}, $\rho_1$, es la correlación de Pearson entre los valores de ventanas consecutivas (las separadas exactamente por un avance). Mide la redundancia que introduce el solapamiento y da un número efectivo de ventanas $n_\mathrm{ef} = n\,(1-\rho_1)/(1+\rho_1)$, la aproximación AR(1) habitual. Ambas métricas se calcularon por sujeto y se resumieron con su mediana sobre sujetos y canales.
+
+\subsection{Estacionariedad}
+Cada par ventana--canal se sometió a la prueba KPSS~\cite{kwiatkowski1992} de estacionariedad en nivel, cuya hipótesis nula es la estacionariedad. La varianza de largo plazo usa el estimador de Newey--West (Bartlett)~\cite{newey1987} con el ancho de banda automático de Hobijn et al.~\cite{hobijn2004}, exactamente como la función \texttt{kpss} de statsmodels con \texttt{regression='c'} y \texttt{nlags='auto'}. Una ventana se consideró estacionaria si el estadístico quedaba por debajo del valor crítico al 5~\% (0,463). La prueba se ensayó primero con statsmodels en una muestra aleatoria de ventanas reales y luego se reimplementó en Numba, que reprodujo el estadístico de statsmodels con precisión de máquina. Como el filtro pasa-altos de 1~Hz elimina las derivas lentas, la tasa de aprobación de KPSS podía saturarse; como alternativa, también se calculó el cociente entre las varianzas de las dos mitades de cada ventana.
+
+\subsection{Costo}
+El tiempo para segmentar y calcular las 228 características espectrales y de permutación se midió por sujeto y configuración con un temporizador de alta resolución. SampEn y KPSS se cronometraron sobre la grilla de 75~\% y se prorratearon a cada configuración según su número de ventanas. Los tiempos sirven para comparar configuraciones, no como valores absolutos.
+
+\subsection{Clasificación y SHAP}
+Para cada conjunto y configuración, una regresión logística con regularización L2 ($C = 0{,}1$, clases balanceadas) clasificó las ventanas como paciente o control. La validación cruzada por sujeto garantizó que ningún sujeto tuviera ventanas a la vez en entrenamiento y en prueba~\cite{saeb2017}: dejando un sujeto fuera en TEPT (12 sujetos) y 5 particiones estratificadas por sujeto en Alzheimer y depresión, con las mismas particiones en todas las configuraciones. La imputación por la mediana (para SampEn no definida) y la estandarización se ajustaron solo con las ventanas de entrenamiento. Cada ventana de entrenamiento se ponderó con el inverso del número de ventanas de su sujeto, para que todos los sujetos pesen lo mismo sea cual sea el solapamiento. Las métricas por ventana usan las probabilidades predichas de todas las ventanas de prueba; la puntuación de un sujeto es la probabilidad media de sus ventanas. Reportamos el área bajo la curva ROC (AUC) y la exactitud balanceada en ambos niveles, y una prueba de Mann--Whitney unilateral sobre las puntuaciones por sujeto como valor $p$ descriptivo.
+
+Para un modelo lineal con características independientes, el valor SHAP de la característica $j$ en la ventana $i$ es exactamente $\phi_{ij} = w_j\,(z_{ij} - \bar z_j)$ en log-odds~\cite{lundberg2017}, donde $z$ son las características estandarizadas y $\bar z_j = 0$ es su media de entrenamiento. La importancia global de una característica es la media de $|\phi_{ij}|$ sobre las ventanas de prueba de cada sujeto, promediada sobre los sujetos y expresada como porcentaje del total. Las importancias se agregaron por tipo de característica, banda y canal, y se compararon entre configuraciones con la correlación de Spearman de los vectores de importancia de las 247 características. Como en los conjuntos de TEPT y de depresión los pacientes tienen cerca de la mitad de la amplitud de señal de los controles, se entrenó un segundo modelo sin las 95 características de potencia absoluta (152 características) para comprobar si la clasificación depende de la amplitud.
+
+% =============================================================================================
+\section{Resultados}
+
+\subsection{Calidad de los datos y la excepción de 8~s}
+La mediana del porcentaje de segundos marcados como artefactos fue de 0--4~\% por grupo (Tabla~\ref{tab:sample}). Los 132 sujetos incluidos entraron en los clasificadores en todas las configuraciones. Para el ICC entre mitades, la regla de al menos cinco ventanas limpias por mitad en las 16 configuraciones excluyó a dos sujetos, ambos por las ventanas de 8~s: sub-030 (Alzheimer, 7 ventanas limpias de 8~s de 30) y MDD\_S1 (depresión, 10 de 30). Por tanto, el ICC usa 12, 64 y 54 sujetos. Estos dos sujetos se mantuvieron en todos los demás análisis.
+
+\begin{table}[t]
+\centering\footnotesize
+\caption{Muestra final y mediana del porcentaje de segundos marcados como artefactos.}
+\label{tab:sample}
+\begin{tabular}{@{}llrrr@{}}
+\toprule
+Conjunto & Grupo & Disponibles & Incluidos & Artefactos (\%) \\
+\midrule
+\tabla{muestra.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph*{Pérdida de datos desigual entre grupos} La pérdida de ventanas creció con la longitud de ventana, porque un solo segundo con artefacto descarta la ventana entera, y no fue equilibrada entre grupos (Fig.~\ref{fig:loss}, Tabla~\ref{tab:loss}). Con ventanas de 8~s y sin solapamiento, los pacientes con Alzheimer perdieron el 22,0~\% de sus ventanas y los controles el 13,4~\%; en depresión, las cifras fueron 8,5~\% y 2,5~\%. En TEPT el desequilibrio fue al revés (2,2~\% en pacientes y 10,0~\% en controles). El solapamiento no cambió estos porcentajes. Así, las ventanas largas hacen que la muestra limpia sea menos representativa en uno de los grupos.
+
+\begin{table}[t]
+\centering\footnotesize
+\caption{Ventanas perdidas por artefactos por grupo (\%, sin solapamiento) y número mínimo de ventanas limpias de 8~s de un sujeto.}
+\label{tab:loss}
+\begin{tabular}{@{}llrrrrr@{}}
+\toprule
+ & & \multicolumn{4}{c}{Longitud de ventana} & Mín. \\
+\cmidrule(lr){3-6}
+Conjunto & Grupo & 1 s & 2 s & 4 s & 8 s & 8 s \\
+\midrule
+\tabla{perdida_grupos.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.9\textwidth]{fig_perdida_grupos.png}
+\caption{Ventanas perdidas por artefactos por grupo. Líneas gruesas: sin solapamiento; líneas finas: solapamientos de 25, 50 y 75~\%, que casi coinciden.}
+\label{fig:loss}
+\end{figure*}
+
+\subsection{La estabilidad entre mitades está en su techo}
+El ICC entre mitades fue alto en todas las configuraciones (Fig.~\ref{fig:icc}, Tabla~\ref{tab:icc}): la mediana sobre las 247 características fue de 0,91--0,93 en TEPT, 0,92--0,94 en Alzheimer y 0,95--0,96 en depresión. El solapamiento no lo cambió y la longitud de ventana tuvo efectos pequeños. El mayor fue en la entropía muestral del conjunto de TEPT, cuyo ICC mediano bajó de 0,93 con ventanas de 1~s a 0,82 con ventanas de 8~s. Las características menos estables fueron la potencia relativa delta y alfa en TEPT. Como cada mitad promedia decenas o cientos de ventanas, el ruido de cada ventana se cancela, y esta métrica no puede mostrar el efecto del solapamiento.
+
+\begin{table}[t]
+\centering\footnotesize
+\caption{ICC(A,1) mediano entre mitades por familia de características: rango (mínimo--máximo) en las 16 configuraciones.}
+\label{tab:icc}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Familia & TEPT & Alzheimer & Depresión \\
+\midrule
+\tabla{estabilidad_familias.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig_estabilidad_icc.png}
+\caption{ICC(A,1) entre mitades para cada tipo de característica y configuración (mediana de los 19 canales). Más oscuro es más estable. $n$: sujetos con al menos cinco ventanas limpias por mitad en todas las configuraciones.}
+\label{fig:icc}
+\end{figure*}
+
+\subsection{Variabilidad por ventana: importa la longitud, no el solapamiento}
+El CV entre ventanas dependió de la longitud de ventana y no del solapamiento (Fig.~\ref{fig:cv}, Tabla~\ref{tab:cv}). De 1 a 8~s, el CV mediano de la potencia absoluta (lineal) bajó de 0,75--0,92 a 0,32--0,46, y el de la potencia relativa de 0,60--0,65 a 0,30--0,36, lo que concuerda con que la varianza de una estimación por periodograma disminuye cuando caben más ciclos en la ventana. Las entropías variaron mucho menos entre ventanas (CV de 0,02--0,14). Con la longitud fija, los cuatro solapamientos dieron prácticamente el mismo CV, como se esperaba: el solapamiento cambia cuántas ventanas se toman, no cuán variable es cada una.
+
+\begin{table*}[t]
+\centering\footnotesize
+\setlength{\tabcolsep}{2.5pt}
+\caption{CV mediano entre ventanas por familia de características y longitud de ventana en segundos (sin solapamiento). Potencia absoluta en escala lineal.}
+\label{tab:cv}
+\begin{tabular}{@{}l*{12}{r}@{}}
+\toprule
+ & \multicolumn{4}{c}{TEPT} & \multicolumn{4}{c}{Alzheimer} & \multicolumn{4}{c}{Depresión} \\
+\cmidrule(lr){2-5}\cmidrule(lr){6-9}\cmidrule(l){10-13}
+Familia & 1 & 2 & 4 & 8 & 1 & 2 & 4 & 8 & 1 & 2 & 4 & 8 \\
+\midrule
+\tabla{cv_familias.tex}
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig_cv_ventanas.png}
+\caption{Coeficiente de variación entre ventanas (mediana sobre canales y sujetos; escala de color logarítmica). Dentro de cada longitud de ventana, las columnas son los cuatro solapamientos.}
+\label{fig:cv}
+\end{figure*}
+
+\paragraph*{El solapamiento crea redundancia} La autocorrelación de lag 1 entre ventanas consecutivas es la métrica que revela el solapamiento (Fig.~\ref{fig:autocorr}, Tabla~\ref{tab:autocorr}). Sin solapamiento, la mediana de $\rho_1$ fue de 0,09--0,17; subió a 0,22--0,33 con 50~\% y a 0,61--0,67 con 75~\%. Las entropías, sobre todo la de permutación (0,81--0,87 con 75~\%), fueron las más redundantes. El número efectivo de ventanas (Fig.~\ref{fig:neff}) creció mucho menos que el nominal: de 0 a 50~\% de solapamiento, el número nominal se duplica, pero el efectivo aumentó solo un 40--60~\%. Con 75~\% la aproximación AR(1) es conservadora, porque la correlación de ventanas solapadas no decae geométricamente, así que la caída en 75~\% de la Fig.~\ref{fig:neff} debe leerse como \enquote{ninguna ganancia adicional}. El solapamiento se pagó en ventanas, no en información.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig_autocorr_ventanas.png}
+\caption{Autocorrelación de lag 1 entre ventanas consecutivas (mediana sobre canales y sujetos). Aumenta con el solapamiento en todos los tipos de característica y longitudes de ventana.}
+\label{fig:autocorr}
+\end{figure*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.9\textwidth]{fig_ventanas_efectivas.png}
+\caption{Ventanas nominales (discontinuas) y efectivas (continuas) por sujeto, $n_\mathrm{ef} = n(1-\rho_1)/(1+\rho_1)$, mediana sobre características y sujetos.}
+\label{fig:neff}
+\end{figure*}
+
+\begin{table}[t]
+\centering\footnotesize
+\setlength{\tabcolsep}{3pt}
+\caption{Autocorrelación mediana de lag 1 entre ventanas consecutivas ($\rho_1$) y mediana de ventanas efectivas por sujeto ($n_\mathrm{ef}$).}
+\label{tab:autocorr}
+\begin{tabular}{@{}llrrrrrr@{}}
+\toprule
+ & & \multicolumn{2}{c}{TEPT} & \multicolumn{2}{c}{Alzheimer} & \multicolumn{2}{c}{Depresión} \\
+\cmidrule(lr){3-4}\cmidrule(lr){5-6}\cmidrule(l){7-8}
+$L$ & $s$ & $\rho_1$ & $n_\mathrm{ef}$ & $\rho_1$ & $n_\mathrm{ef}$ & $\rho_1$ & $n_\mathrm{ef}$ \\
+\midrule
+\tabla{autocorrelacion.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Estacionariedad}
+La tasa de aprobación de KPSS fue casi plana (Tabla~\ref{tab:kpss}): el 98,4--99,8~\% de los pares ventana--canal de 1~s y prácticamente el 100~\% de los más largos fueron estacionarios en nivel al 5~\%, salvo en el conjunto de Alzheimer con ventanas de 1~s (92,4~\% en pacientes y 93,8~\% en controles). Como se anticipó, tras un filtro pasa-altos de 1~Hz no quedan en las ventanas tendencias lentas que KPSS pueda detectar, y la menor tasa de las ventanas más cortas concuerda con que las ondas delta (1--4~Hz) actúan como cambios de nivel dentro de un segundo. El criterio alternativo, un cociente de varianzas mayor que 2 entre las mitades de una ventana, disminuyó con la longitud de ventana (de 15--32~\% con 1~s a 4--14~\% con 8~s; Fig.~\ref{fig:varratio}). Esta disminución no muestra que las ventanas largas sean más estacionarias: la varianza de media ventana se estima con menos muestras cuando la ventana es corta, así que el cociente es más ruidoso. Ninguno de los dos criterios distingue la no estacionariedad del ruido de estimación sin una distribución de referencia. El solapamiento no afectó a ninguna de las dos métricas.
+
+\begin{table}[t]
+\centering\footnotesize
+\setlength{\tabcolsep}{3pt}
+\caption{Pares ventana--canal estacionarios según KPSS al 5~\% y con cociente de varianzas entre mitades $> 2$ (\%, sin solapamiento).}
+\label{tab:kpss}
+\begin{tabular}{@{}ll*{8}{r}@{}}
+\toprule
+ & & \multicolumn{4}{c}{Estacionarios (KPSS)} & \multicolumn{4}{c}{Cociente var. $>2$} \\
+\cmidrule(lr){3-6}\cmidrule(l){7-10}
+ & & 1 s & 2 s & 4 s & 8 s & 1 s & 2 s & 4 s & 8 s \\
+\midrule
+\tabla{estacionariedad.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.9\textwidth]{fig_var_ratio.png}
+\caption{Pares ventana--canal cuyas dos mitades difieren en varianza en más de un factor 2.}
+\label{fig:varratio}
+\end{figure*}
+
+\subsection{Entropía muestral y costo computacional}
+SampEn estuvo definida en todas las ventanas: con $r = 0{,}2\,\sigma$, incluso las ventanas de 1~s (256 muestras) tuvieron coincidencias de longitud 3, así que no faltó ningún valor. Su ICC entre mitades fue el más bajo de los 13 tipos en Alzheimer (0,83--0,86) y disminuyó con la longitud de ventana en TEPT (de 0,93 a 0,82).
+
+El tiempo de las 228 características espectrales y de permutación dependió casi solo del solapamiento (Fig.~\ref{fig:cost}, Tabla~\ref{tab:cost}): unos 100~ms por sujeto sin solapamiento, cerca de $2\times$ con 50~\% y cerca de $4\times$ con 75~\%, cualquiera que fuera la longitud de ventana, porque cada muestra se procesa una vez por cada ventana que la contiene. SampEn fue más costosa que todas las demás características juntas, y su costo creció tanto con la longitud de ventana como con el solapamiento, porque el número de comparaciones de plantillas crece con el cuadrado de la longitud de ventana: con 12 hilos, 0,14~s por sujeto con ventanas de 1~s sin solapamiento y 3,9~s con ventanas de 8~s y 75~\% de solapamiento. El estadístico KPSS añadió 6--48~ms.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig_ventanas_tiempo.png}
+\caption{Ventanas limpias por sujeto, tiempo de extracción de las 228 características espectrales y de permutación (NumPy en un hilo) y tiempo de la entropía muestral (Numba, 12 hilos); medianas sobre los 132 sujetos.}
+\label{fig:cost}
+\end{figure*}
+
+\begin{table}[t]
+\centering\footnotesize
+\setlength{\tabcolsep}{3pt}
+\caption{Costo por configuración: ventanas limpias y tiempo por sujeto (medianas) y ventanas perdidas por artefactos en cada conjunto.}
+\label{tab:cost}
+\begin{tabular}{@{}llrrrrrr@{}}
+\toprule
+ & & & 228 c. & SampEn & \multicolumn{3}{c}{Ventanas perdidas (\%)} \\
+\cmidrule(l){6-8}
+$L$ & $s$ & Vent. & (ms) & (s) & TEPT & Alz. & Dep. \\
+\midrule
+\tabla{costo.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Clasificación}
+La Tabla~\ref{tab:clf} y la Fig.~\ref{fig:auc} resumen los 96 modelos (3 conjuntos $\times$ 16 configuraciones $\times$ 2 conjuntos de características). Con todas las características, el AUC por sujeto fue de 0,83--0,86 en TEPT, 0,82--0,83 en Alzheimer y 0,92--0,93 en depresión. La configuración casi no importó: en las 16 configuraciones, el AUC por sujeto cambió como mucho 0,01 en Alzheimer y depresión y 0,03 en TEPT, donde fue de 0,86 con ventanas de 1--2~s y de 0,83 con ventanas de 4--8~s. El solapamiento nunca lo cambió en más de 0,02, lo que se espera una vez que cada sujeto pesa lo mismo en el entrenamiento. Los AUC por ventana fueron menores que los AUC por sujeto (0,78--0,91), porque promediar las ventanas de un sujeto elimina parte del ruido de cada ventana. En Alzheimer y depresión, los valores $p$ descriptivos de Mann--Whitney de las puntuaciones por sujeto fueron menores que $10^{-4}$ en todas las configuraciones; en TEPT fueron de 0,02--0,03 con todas las características.
+
+\paragraph*{El confusor de amplitud} Quitar las 95 características de potencia absoluta no cambió el AUC en Alzheimer (0,81--0,82) ni en depresión (0,93--0,94), aunque la potencia absoluta concentraba el 38--44~\% del $|\mathrm{SHAP}|$ total en esos modelos: las características de potencia relativa y las entropías llevaban la misma información. En TEPT, en cambio, el AUC por sujeto cayó de 0,83--0,86 a 0,50--0,67 ($p = 0{,}20$--0,53), y cayó más con ventanas más largas. Por tanto, el clasificador de TEPT se apoyaba en la amplitud de la señal, que en este conjunto difiere en un factor de dos entre grupos y puede reflejar el registro (dentro de un resonador, preprocesado por los autores originales) más que el trastorno.
+
+\begin{table}[t]
+\centering\footnotesize
+\setlength{\tabcolsep}{2.5pt}
+\caption{Desempeño de los clasificadores en las 16 configuraciones: rango del AUC por ventana y por sujeto, AUC mediano por sujeto, rango de la exactitud balanceada por sujeto (Exact. bal.) y mejor configuración.}
+\label{tab:clf}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}llccccc@{}}
+\toprule
+ & & AUC & AUC & AUC & Exact. bal. & Mejor \\
+Conjunto & Características & ventana & sujeto & mediana & sujeto & config. \\
+\midrule
+\tabla{clasificador.tex}
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.85\textwidth]{fig_auc_sujeto.png}
+\caption{AUC por sujeto con validación cruzada según la longitud de ventana y el solapamiento, con todas las características (arriba) y sin potencia absoluta (abajo). La línea punteada marca el azar.}
+\label{fig:auc}
+\end{figure*}
+
+\subsection{Relevancia SHAP}
+\paragraph*{Qué usan los modelos} Los tipos de característica con mayor parte del $|\mathrm{SHAP}|$ difirieron entre conjuntos (Fig.~\ref{fig:shaptypes}). En Alzheimer lideró la potencia relativa theta (10,6~\% en promedio sobre las configuraciones), seguida de la potencia absoluta gamma y beta y de la entropía de permutación; por banda dominaron las entropías (21,8~\%) y theta (19,8~\%), y los canales más relevantes fueron O2 y los temporales (T5, T3, T4), junto con F7. En depresión, la potencia absoluta y relativa beta y las entropías de permutación y espectral fueron las más relevantes (10--11~\% cada una); las entropías como grupo llegaron al 27,7~\%, y los canales más relevantes fueron C3, T5, F7 y Fz. En TEPT lideraron la potencia absoluta beta (15,5~\%) y la potencia relativa gamma (13,5~\%), y la potencia absoluta como familia se llevó cerca del 60~\% del total; los canales más relevantes fueron T6, Cz y F8. Sin potencia absoluta, las entropías pasaron a ser la familia más relevante en los tres conjuntos (34--40~\% del total).
+
+\paragraph*{Cuánto depende la explicación de la configuración} Las importancias de las características fueron muy parecidas entre configuraciones (Fig.~\ref{fig:spearman}, Tabla~\ref{tab:spearman}). Con la misma longitud de ventana, distintos solapamientos dieron prácticamente el mismo ranking (Spearman mediano $\rho = 0{,}99$ y las mismas 10 características más importantes). Entre longitudes de ventana distintas, la concordancia fue menor pero seguía siendo alta ($\rho$ mediana de 0,93--0,94 y mínima de 0,81--0,88, entre ventanas de 1~s y de 8~s), y se compartieron de 6 a 9 de las 10 características más importantes. El mayor cambio fue el de la potencia relativa gamma en TEPT, cuya parte bajó del 17--19~\% con ventanas de 1--2~s al 8--9~\% con ventanas de 4--8~s.
+
+\begin{table}[t]
+\centering\footnotesize
+\setlength{\tabcolsep}{3pt}
+\caption{Concordancia de las importancias SHAP entre configuraciones (247 características): $\rho$ de Spearman mediana entre configuraciones con igual o distinta longitud de ventana, $\rho$ mínima y mediana de características compartidas entre las 10 más importantes.}
+\label{tab:spearman}
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+ & \multicolumn{2}{c}{$\rho$ mediana} & $\rho$ mín. & \multicolumn{2}{c}{Top 10 comunes} \\
+\cmidrule(lr){2-3}\cmidrule(l){5-6}
+Conjunto & igual $L$ & otra $L$ & otra $L$ & igual $L$ & otra $L$ \\
+\midrule
+\tabla{shap_spearman.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig_shap_tipos.png}
+\caption{Parte del $|\mathrm{SHAP}|$ total (\%) de cada tipo de característica, sumada sobre los 19 canales, en cada configuración (modelos con las 247 características).}
+\label{fig:shaptypes}
+\end{figure*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.95\textwidth]{fig_shap_spearman.png}
+\caption{Correlación de Spearman entre los vectores de importancia SHAP de las 247 características para cada par de configuraciones. Los bloques agrupan las configuraciones con la misma longitud de ventana.}
+\label{fig:spearman}
+\end{figure*}
+
+% =============================================================================================
+\section{Discusión}
+
+\paragraph*{El solapamiento compra ventanas, no información} Todas las métricas que dependen del promedio por sujeto fueron insensibles al solapamiento: el ICC entre mitades, el CV entre ventanas, la tasa de aprobación de KPSS, el AUC del clasificador y el ranking SHAP. Lo que sí cambió el solapamiento fue la redundancia entre ventanas consecutivas ($\rho_1$ de cerca de 0,1 a 0,65) y el costo (cerca de $2\times$ con 50~\% y $4\times$ con 75~\% para las características espectrales, y los mismos factores para la entropía muestral). El número efectivo de ventanas creció solo un 40--60~\% de 0 a 50~\% de solapamiento, y nada más allá. Es el comportamiento esperado del método de Welch~\cite{welch1967}, y tiene una consecuencia práctica: las ventanas solapadas inflan el número de muestras que ve un clasificador sin añadir evidencia independiente, por lo que son necesarias la validación por sujeto~\cite{saeb2017} y la ponderación por sujeto. Para características promediadas, un solapamiento de 0--50~\% es suficiente.
+
+\paragraph*{La longitud de ventana es el parámetro que importa} Las ventanas más largas redujeron la variabilidad de las estimaciones por ventana (el CV de la potencia bajó a la mitad de 1 a 8~s), mejoraron la resolución en frecuencia y no mejoraron la clasificación en ningún conjunto, pero también descartaron más datos, y de forma desigual entre grupos. En dos de los tres conjuntos, los pacientes perdieron entre 1,6 y 3,4 veces más ventanas que los controles con ventanas de 8~s, y dos sujetos quedaron por debajo del mínimo necesario para el análisis de confiabilidad. Las ventanas cortas, a su vez, cambian lo que miden algunas características: en TEPT, la potencia relativa gamma fue más importante con ventanas de 1--2~s, y la entropía muestral perdió confiabilidad con ventanas de 8~s. Una ventana de 2 a 4~s fue un compromiso razonable en los tres conjuntos: baja variabilidad por ventana, como mucho un 3,5~\% de ventanas perdidas en TEPT y depresión y un 11,7~\% en Alzheimer, y AUC a menos de 0,03 de la mejor configuración.
+
+\paragraph*{Las pruebas de estacionariedad se saturan tras el filtrado pasa-banda} KPSS rechazó la estacionariedad en nivel en casi ninguna ventana de más de 1~s. Un filtro pasa-altos de 1~Hz elimina las tendencias lentas que KPSS está diseñada para detectar, así que la prueba responde una pregunta que el preprocesamiento ya resolvió. El criterio del cociente de varianzas mostró la tendencia contraria a la intuición habitual (más ventanas cortas \enquote{no estacionarias}), que se explica mejor por el mayor error muestral de las varianzas de ventanas cortas que por la fisiología. Un análisis útil de la estacionariedad del EEG filtrado necesita una distribución nula, por ejemplo a partir de surrogados con fase aleatorizada de cada ventana.
+
+\paragraph*{La relevancia es robusta, pero la amplitud puede engañar} Los rankings SHAP fueron estables entre configuraciones, así que la explicación de un modelo no depende de la elección de ventana. Sin embargo, una explicación estable no es necesariamente una explicación con sentido. En TEPT, el modelo con todas las características tuvo buen desempeño (AUC 0,83--0,86), pero cayó casi al azar sin la potencia absoluta. Junto con la diferencia de amplitud de un factor dos entre grupos, el registro dentro de un resonador y el preprocesamiento hecho por los autores originales, esto sugiere que el clasificador de TEPT separa registros, no trastornos. En Alzheimer y depresión, la clasificación resistió la eliminación de la potencia absoluta, y las características relevantes (enlentecimiento theta y canales temporales en Alzheimer; potencia beta y entropías en depresión) concuerdan con hallazgos reportados con frecuencia para estos trastornos.
+
+\paragraph*{Implicaciones para OnTEPT y recursos similares} La longitud de ventana y el solapamiento deberían almacenarse con cada característica EEG. Para características por sujeto, el solapamiento afecta sobre todo al costo y puede fijarse en 0--50~\%. La longitud de ventana afecta la variabilidad, la pérdida de datos y el significado de algunas características, así que debería reportarse e, idealmente, elegirse una sola vez por estudio. La revisión de alcance~\cite{salazar2025review} encontró que la falta de protocolos estandarizados limita las comparaciones; un conjunto mínimo de datos a reportar (longitud de ventana, solapamiento, regla de artefactos y ventanas perdidas por grupo) resolvería parte del problema.
+
+% =============================================================================================
+\section{Limitaciones}
+\begin{itemize}
+  \item El conjunto de TEPT tiene solo 12 sujetos, registrados dentro de un resonador y preprocesados por sus autores; sus AUC tienen una incertidumbre grande~\cite{varoquaux2018}, y sus resultados no deben leerse como evidencia sobre el TEPT.
+  \item Las comparaciones entre conjuntos están confundidas por el amplificador, la población y el entorno; las comparaciones válidas son entre configuraciones dentro de un mismo conjunto.
+  \item Cada sujeto aporta 240~s, lo que descarta la mayor parte de los registros largos de Alzheimer, y la estabilidad se midió dentro de una sola sesión.
+  \item La regla de artefactos por umbral de amplitud no detecta artefactos musculares pequeños, y gamma se limita a 30--40~Hz.
+  \item El clasificador usa una regularización fija ($C = 0{,}1$) sin ajuste anidado, y una sola familia de modelos.
+  \item El número efectivo de ventanas usa una aproximación AR(1), que es conservadora con 75~\% de solapamiento. KPSS y el cociente de varianzas no tienen una distribución nula basada en surrogados.
+  \item Los tiempos se midieron en una estación de trabajo compartida y solo son comparables entre configuraciones.
+\end{itemize}
+
+% =============================================================================================
+\section{Conclusiones}
+En tres trastornos y 16 configuraciones de ventana, el solapamiento cambió el costo de la extracción de características (hasta cuatro veces) y la redundancia entre ventanas, pero no la confiabilidad, la estacionariedad, el desempeño de clasificación ni la relevancia SHAP de las características EEG por sujeto. La longitud de ventana fue el parámetro con consecuencias: redujo la variabilidad por ventana, pero las ventanas largas perdieron más datos, y de forma desigual entre pacientes y controles. Los rankings SHAP fueron estables entre configuraciones, pero en el conjunto de TEPT el modelo dependía de la amplitud de la señal y fallaba sin la potencia absoluta. Recomendamos reportar la longitud de ventana, el solapamiento, la regla de artefactos y la pérdida de ventanas por grupo junto con cualquier conjunto de características EEG, usar por defecto ventanas de 2--4~s con 0--50~\% de solapamiento para características espectrales en reposo y probar siempre los modelos sin las características que dependen de la amplitud.
+
+\section*{Disponibilidad de datos y código}
+Todos los conjuntos de datos son públicos (Tabla~\ref{tab:datasets}). El código que descarga los datos y reproduce cada número, tabla y figura de este artículo (\texttt{descargar\_datos.py}, \texttt{paso2\_features.py}, \texttt{paso3\_clasificador.py} y \texttt{material\_reporte.py}) está en el repositorio del proyecto. Los valores de las tablas se leen directamente de los archivos de resultados.
+
+\bibliographystyle{IEEEtran}
+\bibliography{referencias}
+
+\end{document}
